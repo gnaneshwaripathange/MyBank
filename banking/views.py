@@ -38,6 +38,8 @@ def user_login(request):
 
     return render(request, 'banking/login.html')
 
+
+   
 def register(request):
     if request.method == 'POST':
         first_name = request.POST['first_name']
@@ -47,11 +49,15 @@ def register(request):
         password = request.POST['password']
         confirm_password = request.POST['confirm_password']
 
-        if password == confirm_password:
-            if User.objects.filter(username=username).exists():
-                return render(request, 'banking/register.html',
-                              {'error': 'Username already exists'})
+        if password != confirm_password:
+            return render(request, 'banking/register.html',
+                          {'error': 'Passwords do not match'})
 
+        if User.objects.filter(username=username).exists():
+            return render(request, 'banking/register.html',
+                          {'error': 'Username already exists'})
+
+        with transaction.atomic():
             user = User.objects.create_user(
                 username=username,
                 password=password,
@@ -60,15 +66,17 @@ def register(request):
                 last_name=last_name
             )
 
-            login(request, user)
-            return redirect('dashboard')
+            Account.objects.create(
+                user=user,
+                account_number=f"MB{user.id:08d}",
+                account_type='SAVINGS',
+                balance=10000
+            )
 
-        else:
-            return render(request, 'banking/register.html',
-                          {'error': 'Passwords do not match'})
+        login(request, user)
+        return redirect('dashboard')
 
     return render(request, 'banking/register.html')
-
 @login_required(login_url='login')
 def dashboard(request):
 
